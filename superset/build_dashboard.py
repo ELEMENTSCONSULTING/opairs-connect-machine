@@ -230,11 +230,13 @@ def bar(name, ds, x, metrics, filters, groupby=None, fmt="SMART_NUMBER", stack=N
 NUMFMT = {k: {"d3NumberFormat": ",.2f"} for k in ("avg_value", "min_value", "max_value", "value")}
 
 
-def table_raw(name, ds, columns, filters, order, limit=1000, temporal=None):
-    return chart(name, ds, "table", {"column_config": {k: v for k, v in NUMFMT.items() if k in columns},
+def table_raw(name, ds, columns, filters, order, limit=1000, temporal=None, paging=False):
+    """paging=True: Seiten vom Server (100 Zeilen), damit grosse Zeitfenster nicht am Zeilenlimit abbrechen."""
+    extra = {"server_page_length": 100} if paging else {}
+    return chart(name, ds, "table", {**extra, "column_config": {k: v for k, v in NUMFMT.items() if k in columns},
         "query_mode": "raw", "groupby": [], "all_columns": columns, "percent_metrics": [],
         "temporal_columns_lookup": temporal or {}, "adhoc_filters": filters,
-        "order_by_cols": [json.dumps(o) for o in order], "server_pagination": False, "row_limit": limit,
+        "order_by_cols": [json.dumps(o) for o in order], "server_pagination": paging, "row_limit": limit,
         "order_desc": True, "table_timestamp_format": "%d.%m.%Y %H:%M:%S", "show_cell_bars": False,
         "color_pn": True, "allow_render_html": False, "include_search": True, "conditional_formatting": []})
 
@@ -389,8 +391,10 @@ c_mon_nio = bar("[OPAIRS Connect] Montage NiO-Gründe", "raw", c_sql("NiO-Grund"
 # Rohdaten
 c_raw = table_raw("[OPAIRS Connect] Rohdaten letzte 15 Minuten", "raw",
                   ["ts", "machine", "tag", "value", "value_text", "quality"],
-                  [f_sql("ts > now() - interval '15 minutes'")], [["ts", False]], limit=10000,
-                  temporal={"ts": True})
+                  [f_sql("ts > now() - interval '15 minutes'")], [["ts", False], ["machine", True], ["tag", True]],
+                  limit=100000, temporal={"ts": True}, paging=True)
+# 36 Anlagen: ~20.000 Zeilen je 15 Minuten. Viele Zeilen je ts: ohne machine/tag als Tiebreaker
+# ist LIMIT/OFFSET nicht stabil, beim Blaettern fehlen Zeilen oder kommen doppelt.
 EXCL_TIME.append(c_raw)
 
 # ---------------------------------------------------------------- Layout
