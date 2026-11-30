@@ -391,8 +391,10 @@ c_mon_nio = bar("[OPAIRS Connect] Montage NiO-Gründe", "raw", c_sql("NiO-Grund"
 # Rohdaten
 c_raw = table_raw("[OPAIRS Connect] Rohdaten letzte 15 Minuten", "raw",
                   ["ts", "machine", "tag", "value", "value_text", "quality"],
-                  [f_sql("ts > now() - interval '15 minutes'")], [["ts", False]], limit=100000,
-                  temporal={"ts": True}, paging=True)  # 36 Anlagen: ~20.000 Zeilen je 15 Minuten
+                  [f_sql("ts > now() - interval '15 minutes'")], [["ts", False], ["machine", True], ["tag", True]],
+                  limit=100000, temporal={"ts": True}, paging=True)
+# 36 Anlagen: ~20.000 Zeilen je 15 Minuten. Viele Zeilen je ts: ohne machine/tag als Tiebreaker
+# ist LIMIT/OFFSET nicht stabil, beim Blaettern fehlen Zeilen oder kommen doppelt.
 EXCL_TIME.append(c_raw)
 
 # ---------------------------------------------------------------- Layout
